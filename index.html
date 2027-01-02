@@ -1,0 +1,50 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Video board</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--deep:#06211F;--tank:#0B3A36;--glass:#125049;--lime:#B9F24B;--paper:#F3F7EC;--dim:#A9C9BF;--red:#FF7A5C;--amber:#F6B33C}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--deep);color:var(--paper);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:hidden}
+main,.top>div{max-width:1120px;margin:auto;padding:0 20px}.top{background:linear-gradient(#14655b,#0B3A36);padding:34px 0 30px;border-bottom:3px solid rgba(255,255,255,.55)}
+h1{font-size:clamp(30px,5vw,46px);font-weight:900;line-height:1.05;margin:0}h2{font-size:25px;font-weight:900;line-height:1.15;margin:44px 0 14px}h3{font-size:19px;font-weight:700;line-height:1.25;margin:0}p{margin:0}.dim{color:var(--dim)}
+input,button,.btn{font:700 16px Nunito,system-ui,sans-serif;min-height:46px;border-radius:12px;border:0;padding:10px 18px}input{width:100%;background:var(--paper);color:#0B1F1C;font-weight:600}
+button,.btn{background:var(--lime);color:#0B1F1C;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.quiet{background:var(--glass);color:var(--paper)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+#lock{min-height:100vh;display:grid;place-content:center;padding:20px;background:linear-gradient(#14655b,#06211F)}#lock form{width:min(380px,88vw);display:grid;gap:12px}
+#check{margin-top:20px;max-width:640px}#answer{min-height:27px;margin-top:10px;font-weight:700}.bad{color:var(--red)}.ok{color:var(--lime)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:8px 28px;align-items:center;background:var(--tank);border-radius:16px;padding:18px 20px;margin-bottom:10px}
+.steps{display:flex;gap:4px;margin-bottom:6px}.steps i{height:9px;flex:1;border-radius:5px;background:var(--glass)}.steps i.on{background:var(--lime)}.steps i.now{background:var(--amber)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px}.card{background:var(--tank);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.card img,.none{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:var(--glass)}.card>div:last-child{padding:16px 18px 18px;display:grid;gap:8px;align-content:start}.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.empty{background:var(--tank);border-radius:16px;padding:20px;color:var(--dim)}footer{padding:40px 0 60px;color:var(--dim)}footer button{margin-top:12px}[hidden]{display:none!important}
+@media(max-width:700px){.row{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<section id="lock"><form id="f"><h1>Video board</h1><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required><button>Open</button><p id="err" class="bad" role="alert"></p></form></section>
+<div id="app" hidden><div class="top"><div><h1 id="head"></h1><div id="check"><label for="q" class="dim">Is this topic taken?</label><input id="q" placeholder="betta tank mates" autocomplete="off"><p id="answer" aria-live="polite"></p></div></div></div>
+<main><h2>Being made now</h2><div id="making"></div><h2>Ready to watch</h2><div id="ready"></div><h2>On the channel</h2><div id="live"></div><footer><p id="built"></p><button class="quiet" id="out">Lock this page</button></footer></main></div>
+<script>{
+const $=i=>document.getElementById(i),K='board-pass',STEPS=[['brief','Planning'],['research','Researching'],['script','Writing the script'],['voice','Recording the voice'],['direct','Drawing and editing'],['build','Rendering'],['review','Final checks'],['package','Title, thumbnails, description']];
+const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),store={get(){try{return localStorage.getItem(K)}catch{return null}},set(v){try{v?localStorage.setItem(K,v):localStorage.removeItem(K)}catch{}}};
+let D=null,last='',pass='';
+async function open(pw){const d=await(await fetch('data.json?'+Date.now(),{cache:'no-store'})).json();if(d.iv===last&&pw===pass)return;const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:un(d.salt),iterations:d.n},await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['decrypt']);
+ let p;try{p=await crypto.subtle.decrypt({name:'AES-GCM',iv:un(d.iv)},k,un(d.box))}catch{throw new Error('wrong')}D=JSON.parse(new TextDecoder().decode(p));last=d.iv;pass=pw;draw()}
+// everything on the board is shown as text, never as markup
+const el=(t,o={},...kids)=>{const e=Object.assign(document.createElement(t),o);e.append(...kids.filter(k=>k!=null));return e};
+const who=v=>D.people[v.by]||v.by,ago=s=>{const m=(Date.now()-new Date(s))/6e4;return m<2?'just now':m<60?`${Math.round(m)} min ago`:m<1440?`${Math.round(m/60)} h ago`:m<2880?'yesterday':`${Math.round(m/1440)} days ago`},len=s=>s?`${s/60|0}:${String(s%60|0).padStart(2,'0')}`:'';
+const link=(v,href,text,q)=>/^https:\/\//.test(href||'')?el('a',{className:'btn'+(q?' quiet':''),href,textContent:text,target:'_blank',rel:'noopener'}):null;
+function row(v){const n=v.step==='editor'?4:STEPS.findIndex(s=>s[0]===v.step),bar=el('div',{className:'steps'});STEPS.forEach((s,i)=>bar.append(el('i',{className:i<n?'on':i===n?'now':'',title:s[1]})));
+ return el('div',{className:'row'},el('div',{},el('h3',{textContent:v.title}),el('p',{className:'dim',textContent:`${who(v)}, started ${ago(v.claimed)}`})),el('div',{},bar,el('p',{textContent:n<0?'Topic claimed, not started':v.step==='editor'?'With the editor':STEPS[n][1]+(v.minuteApproved?', first minute approved':'')}),el('p',{className:'dim',textContent:'Updated '+ago(v.updated)})))}
+function card(v){const copy=v.description?el('button',{className:'quiet',textContent:'Copy description'}):null;if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(v.description);copy.textContent='Copied'}catch{copy.textContent='Copy failed'}setTimeout(()=>copy.textContent='Copy description',1800)};
+ const line=v.stage==='public'?`Public, ${(v.views||0).toLocaleString()} views`:v.stage==='uploaded'?'Private on YouTube, waiting to be published':'Not uploaded yet';
+ return el('div',{className:'card'},v.thumb?el('img',{src:v.thumb,alt:''}):el('div',{className:'none'}),el('div',{},el('h3',{textContent:v.title}),el('p',{className:'dim',textContent:[who(v),len(v.seconds)].filter(Boolean).join(', ')}),el('p',{textContent:line}),v.note?el('p',{className:'dim',textContent:v.note}):null,
+  el('div',{className:'acts'},link(v,v.film,'Download to watch',v.stage==='public'),v.youtubeId?link(v,v.stage==='public'?`https://youtu.be/${v.youtubeId}`:`https://studio.youtube.com/video/${v.youtubeId}/edit`,v.stage==='public'?'Watch on YouTube':'Open in Studio',v.stage!=='public'):null,copy)))}
+function fill(id,list,f,grid,empty){$(id).replaceChildren(list.length?el('div',{className:grid?'grid':''},...list.map(f)):el('div',{className:'empty',textContent:empty}))}
+function draw(){const V=[...D.videos].sort((a,b)=>b.updated.localeCompare(a.updated)),is=(...s)=>V.filter(v=>s.includes(v.stage)),m=is('claimed','making'),r=is('finished');
+ $('head').textContent=`${m.length} being made, ${r.length} ready to watch`;fill('making',m,row,0,'Nobody is making a video right now.');fill('ready',r,card,1,'No finished videos waiting.');fill('live',is('uploaded','public'),card,1,'Nothing on the channel yet.');
+ $('built').textContent=`Board last changed ${ago(D.built)}. Downloads need you to be signed in to GitHub.`;$('lock').hidden=true;$('app').hidden=false;ask()}
+const NO=new Set('a an and are at be best better buy by can do dont every fish for freshwater from good how i in into is it level my never no not of on one only or our ranked should stop tank aquarium that the this to top type up video what when which who why will with without worst worth you your'.split(' '));
+const W=s=>new Set((s||'').toLowerCase().replace(/['’]/g,'').match(/[a-z]+/g)?.map(w=>w.replace(/ies$/,'y').replace(/(?<=[a-z]{3})(ers|er|ing|s)$/,'')).filter(w=>w.length>1&&!NO.has(w))||[]);
+function ask(){const q=W($('q').value),a=$('answer');if(!q.size){a.textContent='';return}const hit=D.videos.map(v=>[v,Math.max(...[v.about,v.title].map(s=>[...W(s)].filter(w=>q.has(w)).length))]).filter(h=>h[1]).sort((x,y)=>y[1]-x[1]);
+ a.className=hit.length?'bad':'ok';a.textContent=hit.length?`Close to: ${hit.slice(0,3).map(([v])=>`"${v.title}" (${who(v)})`).join(', ')}`:'Nobody has this one'}
+$('q').oninput=ask;$('out').onclick=()=>{store.set('');location.reload()};
+$('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';try{const p=$('pw').value.trim();await open(p);store.set(p)}catch(x){$('err').textContent=x.message==='wrong'?'That password is not right.':'Could not load the board. Try again.'}};
+const saved=store.get();if(saved)open(saved).catch(x=>{if(x.message==='wrong')store.set('')});setInterval(()=>pass&&open(pass).catch(()=>{}),60000);
+}</script></body></html>
